@@ -1,7 +1,9 @@
 package models
 
+import "time"
+
 type Transaction struct {
-	Date    string `json:"date"`
-	Amount  string `json:"amount"`
-	Content string `json:"content"`
+	Date    time.Time `json:"date"`
+	Amount  int       `json:"amount"`
+	Content string    `json:"content"`
 }
