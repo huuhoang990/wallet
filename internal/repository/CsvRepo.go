@@ -1,20 +1,25 @@
-package services
+package repository
 
 import (
 	"encoding/csv"
 	"fmt"
-	"github.com/huuhoang990/wallet/models"
+	"github.com/huuhoang990/wallet/internal/models"
 	"os"
-	"sort"
 	"strconv"
-	_ "strconv"
 	"strings"
 	"time"
-	_ "time"
 )
 
-func ReadCsvTransactions(csvFilePath string) ([]models.Transaction, error) {
-	file, err := os.Open(csvFilePath)
+type CSVTransactionRepository struct {
+	filePath string
+}
+
+func NewCSVTransactionRepository(filePath string) *CSVTransactionRepository {
+	return &CSVTransactionRepository{filePath: filePath}
+}
+
+func (r *CSVTransactionRepository) GetTransactions() ([]models.Transaction, error) {
+	file, err := os.Open(r.filePath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open file: %w", err)
 	}
@@ -30,7 +35,6 @@ func ReadCsvTransactions(csvFilePath string) ([]models.Transaction, error) {
 		return nil, fmt.Errorf("CSV file is empty")
 	}
 
-	// Validate header
 	header := records[0]
 	validHeader := []string{"date", "amount", "content"}
 	if len(header) != len(validHeader) {
@@ -45,7 +49,6 @@ func ReadCsvTransactions(csvFilePath string) ([]models.Transaction, error) {
 	var transactions []models.Transaction
 	for i, record := range records[1:] {
 		lineNum := i + 2
-
 		if len(record) != 3 {
 			return nil, fmt.Errorf("line %d: expected 3 columns, got %d", lineNum, len(record))
 		}
@@ -76,48 +79,4 @@ func ReadCsvTransactions(csvFilePath string) ([]models.Transaction, error) {
 	}
 
 	return transactions, nil
-}
-
-func FilterTransactionsByPeriod(transactions []models.Transaction, targetYear, targetMonth int) []models.Transaction {
-	var filtered []models.Transaction
-	for _, tx := range transactions {
-		if tx.Date.Year() == targetYear && int(tx.Date.Month()) == targetMonth {
-			filtered = append(filtered, tx)
-		}
-	}
-	return filtered
-}
-
-func GenerateReport(periodStr string, transactions []models.Transaction) models.History {
-	// Sort transactions by date in descending order
-	sort.Slice(transactions, func(i, j int) bool {
-		return transactions[i].Date.After(transactions[j].Date)
-	})
-
-	// Calculate totals and build transaction array
-	var totalIncome, totalExpenditure int
-	var reportTransactions []models.Transaction
-
-	for _, tx := range transactions {
-		if tx.Amount > 0 {
-			totalIncome += tx.Amount
-		} else {
-			totalExpenditure += tx.Amount
-		}
-
-		reportTransactions = append(reportTransactions, models.Transaction{
-			Date:    tx.Date,
-			Amount:  tx.Amount,
-			Content: tx.Content,
-		})
-	}
-
-	formattedPeriod := fmt.Sprintf("%s/%s", periodStr[:4], periodStr[4:])
-
-	return models.History{
-		Period:           formattedPeriod,
-		TotalIncome:      totalIncome,
-		TotalExpenditure: totalExpenditure,
-		Transactions:     reportTransactions,
-	}
 }

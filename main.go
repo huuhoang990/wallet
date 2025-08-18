@@ -3,39 +3,32 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/davecgh/go-spew/spew"
-	"github.com/huuhoang990/wallet/services"
-	"github.com/huuhoang990/wallet/utils"
+	"github.com/huuhoang990/wallet/internal/models"
+	"github.com/huuhoang990/wallet/internal/repository"
+	"github.com/huuhoang990/wallet/internal/services"
 	"os"
 )
 
 func main() {
 	if len(os.Args) != 3 {
-		fmt.Println("not enough arguments")
+		fmt.Fprintf(os.Stderr, "Usage: %s <YYYYMM> <csv_file_path>\n", os.Args[0])
 		os.Exit(1)
 	}
+
 	periodStr := os.Args[1]
 	csvFilePath := "file/" + os.Args[2]
 
-	targetYear, targetMonth, err := utils.ParsePeriod(periodStr)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error parsing period: %v\n", err)
-		os.Exit(1)
-	}
-	fmt.Printf("Parsed period: Year=%d, Month=%d\n", targetYear, targetMonth)
+	var repo models.TransactionRepository = repository.NewCSVTransactionRepository(csvFilePath)
 
-	transactions, err := services.ReadCsvTransactions(csvFilePath)
+	walletService := services.NewWalletService(repo)
+
+	history, err := walletService.GetHistory(periodStr)
 	if err != nil {
-		spew.Dump(transactions)
-		fmt.Fprintf(os.Stderr, "Error reading transactions: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error generating history: %v\n", err)
 		os.Exit(1)
 	}
 
-	filteredTransactions := services.FilterTransactionsByPeriod(transactions, targetYear, targetMonth)
-
-	report := services.GenerateReport(periodStr, filteredTransactions)
-
-	output, err := json.MarshalIndent(report, "", "  ")
+	output, err := json.MarshalIndent(history, "", "  ")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error marshaling JSON: %v\n", err)
 		os.Exit(1)
